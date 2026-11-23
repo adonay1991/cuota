@@ -10,7 +10,6 @@ public enum Formato {
 
     public static func nombre(_ l: Limite) -> String {
         switch l.tipo {
-        case "session": return "Sesión (5 h)"
         case "weekly_all": return "Semana"
         case "weekly_scoped": return "Semana · \(l.modelo ?? "modelo")"
         default: return l.modelo.map { "\(l.tipo) · \($0)" } ?? l.tipo
@@ -42,10 +41,9 @@ public enum Formato {
 
     public static func porcentaje(_ v: Double) -> String { "\(Int(v.rounded())) %" }
 
-    /// Título de la barra de menús: sesión y semana, lo justo para leerse de un vistazo.
+    /// Título de la barra de menús: la semana, lo justo para leerse de un vistazo.
     public static func titulo(_ uso: Uso) -> String {
-        let partes = [uso.sesion, uso.semana].compactMap { $0 }.map { "\(Int($0.porcentaje.rounded()))%" }
-        return partes.isEmpty ? "—" : partes.joined(separator: " · ")
+        uso.semana.map { "\(Int($0.porcentaje.rounded()))%" } ?? "—"
     }
 
     public static func reinicio(_ fecha: Date, ahora: Date = Date(), calendario: Calendar = .current) -> String {

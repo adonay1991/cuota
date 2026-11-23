@@ -30,10 +30,8 @@ func fecha(_ s: String) -> Date { Fechas.parsear(s)! }
 @Suite struct Decodificacion {
     @Test func respuestaRealCompleta() throws {
         let uso = try Uso.decodificar(Data(respuestaReal.utf8))
-        #expect(uso.limites.count == 2)
-        #expect(uso.sesion == nil)
+        #expect(uso.limites.map(\.tipo) == ["weekly_all", "weekly_scoped"])
         #expect(uso.semana?.porcentaje == 54)
-        #expect(uso.semana?.activo == true)
         #expect(uso.limites[1].modelo == "Fable")
         #expect(uso.limites[1].severidad == "warning")
         #expect(uso.gasto?.limite?.valor == 170)
@@ -68,21 +66,24 @@ func fecha(_ s: String) -> Date { Fechas.parsear(s)! }
         ]}
         """
         let uso = try Uso.decodificar(Data(json.utf8))
-        #expect(uso.sesion == nil)
         #expect(uso.limites.map(Formato.nombre) == ["Semana", "Semana · Fable"])
         #expect(Formato.titulo(uso) == "68%")
         #expect(Avisos.pendientes(uso, avisados: []).isEmpty)
     }
 
-    @Test func laSesionSoloSePintaSiFrena() {
-        func sesion(_ p: Double, _ s: String = "normal", activo: Bool = false) -> Limite {
-            Limite(tipo: "session", grupo: "session", porcentaje: p, severidad: s, reinicio: Date(), modelo: nil, activo: activo)
-        }
-        #expect(!sesion(40).vigente)
-        #expect(sesion(40, activo: true).vigente)
-        #expect(sesion(90, "warning").vigente)
-        let fable = Limite(tipo: "weekly_scoped", grupo: "weekly", porcentaje: 53, severidad: "normal", reinicio: nil, modelo: "Fable")
-        #expect(fable.vigente)
+    @Test func laSesionSeDescartaAunqueFrene() throws {
+        let json = """
+        {"limits": [
+          {"kind": "session", "group": "session", "percent": 97, "severity": "critical",
+           "resets_at": "2026-10-31T19:00:00Z", "scope": null, "is_active": true},
+          {"kind": "weekly_all", "group": "weekly", "percent": 68, "severity": "normal",
+           "resets_at": "2026-11-01T22:00:00Z", "scope": null, "is_active": false}
+        ]}
+        """
+        let uso = try Uso.decodificar(Data(json.utf8))
+        #expect(uso.limites.map(\.tipo) == ["weekly_all"])
+        #expect(Formato.titulo(uso) == "68%")
+        #expect(Avisos.pendientes(uso, avisados: []).isEmpty)
     }
 
     @Test func sinLimitesEsUsoVacio() throws {
@@ -128,8 +129,7 @@ func fecha(_ s: String) -> Date { Fechas.parsear(s)! }
     }
 
     @Test func nombres() {
-        let sesion = Limite(tipo: "session", grupo: "session", porcentaje: 1, severidad: "normal", reinicio: nil, modelo: nil)
-        #expect((uso.limites + [sesion]).map(Formato.nombre) == ["Semana", "Semana · Fable", "Sesión (5 h)"])
+        #expect(uso.limites.map(Formato.nombre) == ["Semana", "Semana · Fable"])
     }
 
     @Test func ritmoSemanal() throws {
@@ -141,7 +141,7 @@ func fecha(_ s: String) -> Date { Fechas.parsear(s)! }
     }
 
     @Test func esperadoAcotado() {
-        let l = Limite(tipo: "session", grupo: "session", porcentaje: 10, severidad: "normal",
+        let l = Limite(tipo: "weekly_all", grupo: "weekly", porcentaje: 10, severidad: "normal",
                        reinicio: ahora.addingTimeInterval(-60), modelo: nil)
         #expect(Formato.esperado(l, ahora: ahora) == 100)
         let sinVentana = Limite(tipo: "otro", grupo: "otro", porcentaje: 10, severidad: "normal", reinicio: ahora, modelo: nil)
@@ -150,7 +150,7 @@ func fecha(_ s: String) -> Date { Fechas.parsear(s)! }
 
     @Test func niveles() {
         func l(_ p: Double, _ s: String = "normal") -> Limite {
-            Limite(tipo: "session", grupo: "session", porcentaje: p, severidad: s, reinicio: nil, modelo: nil)
+            Limite(tipo: "weekly_all", grupo: "weekly", porcentaje: p, severidad: s, reinicio: nil, modelo: nil)
         }
         #expect(Formato.nivel(l(10)) == .normal)
         #expect(Formato.nivel(l(85)) == .aviso)

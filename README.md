@@ -6,25 +6,21 @@ linux-dev y sustituye a CodexBar.
 
 ```
 ◔ 68%               ← semana (naranja ≥ 80 %, rojo ≥ 95 % o si la API lo marca)
-◔ 2% · 54%          ← sesión · semana, solo si la sesión de 5 h está frenando
 ```
 
 El menú muestra:
 
-- **Una tarjeta por límite** (semana, semana por modelo y sesión de 5 h): barra de uso.
-  El plan actual no tiene sesión de 5 h, pero la API sigue mandando un `session` con su
-  ventana y su porcentaje; Cuota solo lo pinta si la API lo marca como `is_active` (el
-  límite que está frenando) o con severidad distinta de `normal`. La barra lleva una
+- **Una tarjeta por límite** (semana y semana por modelo): barra de uso con una
   marca donde estaría el consumo a ritmo constante, reserva o exceso frente a
   ese ritmo, previsión («llega al reinicio» o «se agotaría el sáb 14:00») y tiempo hasta
-  el reinicio. Debajo, los créditos extra.
+  el reinicio. Debajo, los créditos extra. Claude ya no tiene ventana de 5 h: si la API
+  manda un límite `session`, se descarta.
 - **Coste a precio de API** de hoy, de la semana del plan y de 30 días, con un gráfico
   diario, desglosado **por proyecto** y **por modelo** en submenús. Es una estimación
   hecha con los logs locales de Claude Code; el plan no se cobra así.
 - **Estado de Claude** (status.claude.com) con sus incidencias abiertas.
-- **Avisos** al cruzar el 80 % y el 95 % de la semana, de la semana de cada modelo (Fable)
-  y de la sesión si está frenando, una vez por
-  ventana (se desactivan desde el menú).
+- **Avisos** al cruzar el 80 % y el 95 % de la semana y de la semana de cada modelo (Fable),
+  una vez por ventana (se desactivan desde el menú).
 
 ## Por qué no se desconecta
 

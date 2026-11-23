@@ -86,8 +86,8 @@ public struct Cuenta: Sendable, Equatable {
     }
 }
 
-/// Avisos al cruzar el 80 % y el 95 % de la sesión, la semana o la semana de un modelo,
-/// una vez por ventana.
+/// Avisos al cruzar el 80 % y el 95 % de la semana o de la semana de un modelo, una vez por
+/// ventana.
 public enum Avisos {
     public static let umbrales: [Double] = [80, 95]
 
@@ -98,7 +98,7 @@ public enum Avisos {
 
     public static func pendientes(_ uso: Uso, avisados: Set<String>) -> [Aviso] {
         let porModelo = uso.limites.filter { $0.tipo == "weekly_scoped" }
-        return ([uso.sesion, uso.semana].compactMap { $0 } + porModelo).compactMap { l -> Aviso? in
+        return ([uso.semana].compactMap { $0 } + porModelo).compactMap { l -> Aviso? in
             guard let umbral = umbrales.last(where: { l.porcentaje >= $0 }) else { return nil }
             let ventana = l.reinicio.map { String(Int($0.timeIntervalSince1970)) } ?? "?"
             let tipo = l.modelo.map { "\(l.tipo).\($0)" } ?? l.tipo

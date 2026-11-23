@@ -163,7 +163,7 @@ final class Controlador: NSObject, NSMenuDelegate {
 
     private func pintar() {
         let ahora = Date()
-        let nivel = [uso?.sesion, uso?.semana].compactMap { $0 }.map(Formato.nivel).max() ?? .normal
+        let nivel = uso?.semana.map(Formato.nivel) ?? .normal
         let titulo = (uso.map(Formato.titulo) ?? "—") + (error == nil ? "" : " ⚠︎")
         var atributos: [NSAttributedString.Key: Any] = [.font: fuente]
         switch nivel {
@@ -172,7 +172,7 @@ final class Controlador: NSObject, NSMenuDelegate {
         case .critico: atributos[.foregroundColor] = NSColor.systemRed
         }
         item.button?.attributedTitle = NSAttributedString(string: " " + titulo, attributes: atributos)
-        item.button?.toolTip = error?.descripcion ?? "Uso de Claude: sesión · semana"
+        item.button?.toolTip = error?.descripcion ?? "Uso de Claude esta semana"
 
         menu.removeAllItems()
         menu.addItem(vista(Cabecera(cuenta: cuenta, actualizado: actualizado, ahora: ahora)))

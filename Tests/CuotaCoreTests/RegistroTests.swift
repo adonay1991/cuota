@@ -185,8 +185,9 @@ let lineaAsistente = """
     }
 
     @Test func alPrincipioDeLaVentanaNoSeProyecta() {
-        let l = Limite(tipo: "session", grupo: "session", porcentaje: 3, severidad: "normal",
-                       reinicio: ahora.addingTimeInterval(5 * 3600 - 300), modelo: nil)
+        // Han pasado 8 h de 7 d: menos del 5 % de la ventana.
+        let l = Limite(tipo: "weekly_all", grupo: "weekly", porcentaje: 3, severidad: "normal",
+                       reinicio: ahora.addingTimeInterval(7 * 86400 - 8 * 3600), modelo: nil)
         #expect(Formato.proyeccion(l, ahora: ahora) == .pronto)
     }
 
@@ -229,7 +230,6 @@ let lineaAsistente = """
     @Test func avisosUnaVezPorVentanaYUmbral() throws {
         let reinicio = Fechas.parsear("2026-10-25T22:00:00Z")!
         let uso = Uso(limites: [
-            Limite(tipo: "session", grupo: "session", porcentaje: 40, severidad: "normal", reinicio: reinicio, modelo: nil),
             Limite(tipo: "weekly_all", grupo: "weekly", porcentaje: 82, severidad: "normal", reinicio: reinicio, modelo: nil),
         ], gasto: nil)
         let avisos = Avisos.pendientes(uso, avisados: [])

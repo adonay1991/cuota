@@ -126,6 +126,11 @@ public enum Formato {
         return usd.formatted(.currency(code: "USD").locale(locale))
     }
 
+    /// Recorta un nombre largo para que quepa en una fila del menú.
+    public static func recortar(_ s: String, a n: Int = 34) -> String {
+        s.count <= n ? s : s.prefix(n - 1).trimmingCharacters(in: .whitespaces) + "…"
+    }
+
     /// `134 M`, `55,2 M`, `820 k`, `512`.
     public static func tokens(_ n: Int) -> String {
         let v = Double(n)

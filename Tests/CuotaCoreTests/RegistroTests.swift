@@ -12,6 +12,8 @@ let lineaAsistente = """
         #expect(Tarifas.tarifa("claude-opus-5-5")?.entrada == 4)
         #expect(Tarifas.tarifa("claude-opus-5")?.entrada == 5)
         #expect(Tarifas.tarifa("claude-opus-4-1-20250805")?.entrada == 15)
+        #expect(Tarifas.tarifa("claude-fable-5-2") == Tarifa(8, 40, lectura: 0.20))
+        #expect(Tarifas.tarifa("claude-sonnet-5-5")?.lecturaCache == 0.10)
         #expect(Tarifas.tarifa("claude-fable-5-1")?.lecturaCache == 0.25)
         #expect(Tarifas.tarifa("claude-fable-5")?.lecturaCache == 1)
         #expect(abs((Tarifas.tarifa("claude-sonnet-4-6")?.lecturaCache ?? 0) - 0.3) < 1e-9)
@@ -26,6 +28,21 @@ let lineaAsistente = """
         #expect(abs(try #require(Tarifas.costeUSD(c)) - 37.2) < 1e-9)
         let rapido = Consumo(fecha: Date(), modelo: "claude-opus-5-5", proyecto: "x", salida: 1_000_000, rapido: true)
         #expect(Tarifas.costeUSD(rapido) == 40)
+        // La suma por tipos es el total.
+        let porTipos = TipoToken.allCases.compactMap { Tarifas.costeUSD(c, $0) }.reduce(0, +)
+        #expect(abs(porTipos - 37.2) < 1e-9)
+    }
+
+    @Test func haikuCobraCincoVecesMasConPromptLargo() throws {
+        func haiku(_ lectura: Int) -> Consumo {
+            Consumo(fecha: Date(), modelo: "claude-haiku-5-5", proyecto: "x", salida: 1_000_000, lectura: lectura)
+        }
+        // 100 000 justos: 0,50 de salida + 0,001 de lectura.
+        #expect(abs(try #require(Tarifas.costeUSD(haiku(100_000))) - 0.501) < 1e-9)
+        // Uno más: 2,50 de salida + 0,005 de lectura.
+        #expect(abs(try #require(Tarifas.costeUSD(haiku(100_001))) - 2.505) < 1e-6)
+        let opus = Consumo(fecha: Date(), modelo: "claude-opus-5-5", proyecto: "x", salida: 1_000_000, lectura: 200_000)
+        #expect(abs(try #require(Tarifas.costeUSD(opus)) - 20.04) < 1e-9)
     }
 
     @Test func nombres() {
@@ -60,6 +77,27 @@ let lineaAsistente = """
             of: #","cache_creation":{"ephemeral_1h_input_tokens":32479,"ephemeral_5m_input_tokens":0}"#, with: "")
         let (_, c) = try #require(LectorLog.consumo(deLinea: Data(linea.utf8)))
         #expect(c.escritura5m == 32479 && c.escritura1h == 0)
+    }
+
+    @Test func agenteSkillYSesion() throws {
+        let (_, principal) = try #require(LectorLog.consumo(deLinea: Data(lineaAsistente.utf8)))
+        #expect(principal.agente == nil && principal.skill == nil && principal.sesion == nil)
+        func con(_ extra: String) throws -> Consumo {
+            let l = lineaAsistente.replacingOccurrences(of: #""type":"assistant","#, with: #""type":"assistant","# + extra)
+            return try #require(LectorLog.consumo(deLinea: Data(l.utf8))).consumo
+        }
+        let sub = try con(#""isSidechain":true,"attributionAgent":"Explore","attributionSkill":"react-19","sessionId":"s1","#)
+        #expect(sub.agente == "Explore" && sub.skill == "react-19" && sub.sesion == "s1")
+        #expect(try con(#""isSidechain":true,"#).agente == "subagente")
+        #expect(try con(#""isSidechain":false,"#).agente == nil)
+    }
+
+    @Test func titulos() throws {
+        let ia = try #require(LectorLog.titulo(deLinea: Data(#"{"type":"ai-title","aiTitle":"Arreglar X","sessionId":"s1"}"#.utf8)))
+        #expect(ia.sesion == "s1" && ia.titulo == Titulo(texto: "Arreglar X", propio: false))
+        let propio = try #require(LectorLog.titulo(deLinea: Data(#"{"type":"custom-title","customTitle":"Mío","sessionId":"s1"}"#.utf8)))
+        #expect(propio.titulo == Titulo(texto: "Mío", propio: true))
+        #expect(LectorLog.titulo(deLinea: Data(#"{"type":"user","message":"\"aiTitle\"","sessionId":"s1"}"#.utf8)) == nil)
     }
 
     @Test func proyectos() {
@@ -125,6 +163,27 @@ let lineaAsistente = """
         #expect(consumos.map(\.proyecto) == ["casara"])
     }
 
+    @Test func elTituloPropioMandaYSeGuarda() async throws {
+        let d = try directorio()
+        defer { try? FileManager.default.removeItem(at: d) }
+        let raiz = d.appendingPathComponent("proyectos")
+        let titulos = [
+            #"{"type":"ai-title","aiTitle":"Uno","sessionId":"s1"}"#,
+            #"{"type":"custom-title","customTitle":"Mío","sessionId":"s1"}"#,
+            #"{"type":"ai-title","aiTitle":"Otro","sessionId":"s1"}"#,
+        ].joined(separator: "\n") + "\n"
+        let mensaje = linea("a").replacingOccurrences(of: #""type":"assistant","#, with: #""type":"assistant","sessionId":"s1","#)
+        try (titulos + mensaje).write(to: raiz.appendingPathComponent("p/sesion.jsonl"), atomically: true, encoding: .utf8)
+        let estado = d.appendingPathComponent("estado.plist")
+        let ahora = Fechas.parsear("2026-10-23T09:00:00Z")!
+        let registro = Registro(raiz: raiz, archivo: estado)
+        _ = await registro.escanear(ahora: ahora)
+        #expect(await registro.titulos() == ["s1": "Mío"])
+        let otro = Registro(raiz: raiz, archivo: estado)
+        _ = await otro.escanear(ahora: ahora)
+        #expect(await otro.titulos() == ["s1": "Mío"])
+    }
+
     @Test func olvidaLoAnteriorA35Dias() async throws {
         let d = try directorio()
         defer { try? FileManager.default.removeItem(at: d) }
@@ -164,6 +223,35 @@ let lineaAsistente = """
         #expect(r.porDia[28].usd == 10)
         #expect(r.porProyecto.map(\.nombre) == ["orvian", "casara"])
         #expect(r.porModelo.first?.nombre == "Opus 5.5")
+    }
+
+    @Test func desgloses() {
+        let ahora = Fechas.parsear("2026-10-23T10:00:00Z")!
+        func c(_ salida: Int, lectura: Int = 0, agente: String? = nil, skill: String? = nil, sesion: String?) -> Consumo {
+            Consumo(fecha: ahora.addingTimeInterval(-60), modelo: "claude-opus-5-5", proyecto: "orvian",
+                    salida: salida, lectura: lectura, agente: agente, skill: skill, sesion: sesion)
+        }
+        let r = Resumen.calcular([
+            c(1_000_000, lectura: 10_000_000, sesion: "aaaaaaaa-1"),               // 20 + 2 $
+            c(500_000, agente: "Explore", skill: "react-19", sesion: "aaaaaaaa-1"), // 10 $
+            c(250_000, agente: "Explore", sesion: "bbbbbbbb-2"),                    // 5 $
+            c(50_000, sesion: "cccccccc-3"),                                        // 1 $
+        ], titulos: ["aaaaaaaa-1": "Arreglar X", "cccccccc-3": "Arreglar X"], ahora: ahora, calendario: cal)
+        func filas(_ p: [Partida]) -> [String] { p.map { "\($0.nombre) \(Int($0.coste.usd.rounded()))" } }
+        #expect(filas(r.porTipo) == ["Salida 36", "Lectura de caché 2"])
+        #expect(filas(r.porAgente) == ["Principal 23", "Explore 15"])
+        #expect(filas(r.porSkill) == ["Sin skill 28", "react-19 10"])
+        // Mismo título en dos sesiones: no se mezclan. Sin título: proyecto e id corto.
+        #expect(filas(r.porSesion) == ["Arreglar X 32", "orvian · bbbbbbbb 5", "Arreglar X 1"])
+        for p in [r.porTipo, r.porAgente, r.porSkill, r.porSesion] {
+            #expect(abs(p.reduce(0) { $0 + $1.coste.usd } - r.ultimos30.usd) < 1e-9)
+            #expect(p.reduce(0) { $0 + $1.coste.tokens } == r.ultimos30.tokens)
+        }
+    }
+
+    @Test func recorta() {
+        #expect(Formato.recortar("corto") == "corto")
+        #expect(Formato.recortar("uno dos tres", a: 9) == "uno dos…")
     }
 }
 

@@ -86,7 +86,8 @@ final class Controlador: NSObject, NSMenuDelegate {
                 ajustes.set(Date(), forKey: "usdPorEuroFecha")
             }
             let inicioVentana = uso?.semana?.reinicio.map { $0.addingTimeInterval(-7 * 86400) }
-            resumen = await Task.detached { Resumen.calcular(c, inicioVentana: inicioVentana) }.value
+            let titulos = await registro.titulos()
+            resumen = await Task.detached { Resumen.calcular(c, titulos: titulos, inicioVentana: inicioVentana) }.value
 
             enCurso = false
             pintar()
@@ -189,6 +190,10 @@ final class Controlador: NSObject, NSMenuDelegate {
             menu.addItem(vista(BloqueCoste(resumen: resumen, usdPorEuro: usdPorEuro, ahora: ahora)))
             menu.addItem(submenu("Coste por proyecto (30 días)", resumen.porProyecto))
             menu.addItem(submenu("Coste por modelo (30 días)", resumen.porModelo))
+            menu.addItem(submenu("Coste por tipo de token (30 días)", resumen.porTipo))
+            menu.addItem(submenu("Coste por agente (30 días)", resumen.porAgente))
+            menu.addItem(submenu("Coste por skill (30 días)", resumen.porSkill))
+            menu.addItem(submenu("Sesiones más caras (30 días)", resumen.porSesion))
             menu.addItem(.separator())
         }
 
@@ -221,11 +226,12 @@ final class Controlador: NSObject, NSMenuDelegate {
         let total = partidas.reduce(0) { $0 + $1.coste.usd }
         for p in partidas.prefix(12) {
             let parte = total > 0 ? Int((p.coste.usd / total * 100).rounded()) : 0
-            let texto = "\(p.nombre)\t\(Formato.dinero(usd: p.coste.usd, usdPorEuro: usdPorEuro)) · \(parte) % · \(Formato.tokens(p.coste.tokens))"
+            let texto = "\(Formato.recortar(p.nombre))\t\(Formato.dinero(usd: p.coste.usd, usdPorEuro: usdPorEuro)) · \(parte) % · \(Formato.tokens(p.coste.tokens))"
             let fila = NSMenuItem(title: texto, action: nil, keyEquivalent: "")
             let estilo = NSMutableParagraphStyle()
-            estilo.tabStops = [NSTextTab(textAlignment: .right, location: 300)]
+            estilo.tabStops = [NSTextTab(textAlignment: .right, location: 445)]
             fila.attributedTitle = NSAttributedString(string: texto, attributes: [.font: fuente, .paragraphStyle: estilo])
+            if Formato.recortar(p.nombre) != p.nombre { fila.toolTip = p.nombre }
             sub.addItem(fila)
         }
         i.submenu = sub
@@ -272,18 +278,23 @@ final class Controlador: NSObject, NSMenuDelegate {
 /// `Cuota --resumen`: imprime el coste local y sale, sin barra de menús (para depurar).
 func imprimirResumen() async {
     let inicio = Date()
-    let consumos = await Registro().escanear()
+    let registro = Registro()
+    let consumos = await registro.escanear()
     let lectura = Date().timeIntervalSince(inicio)
     let tasa = await Divisa.pedir()
-    let r = Resumen.calcular(consumos)
+    let r = Resumen.calcular(consumos, titulos: await registro.titulos())
     func linea(_ t: String, _ c: Coste) -> String {
         "\(t): \(Formato.dinero(usd: c.usd, usdPorEuro: tasa)) · \(Formato.tokens(c.tokens)) tokens"
     }
     print("\(consumos.count) mensajes leídos en \(String(format: "%.2f", lectura)) s")
     print(linea("Hoy", r.hoy))
     print(linea("30 días", r.ultimos30))
-    for p in r.porProyecto { print(linea("  \(p.nombre)", p.coste)) }
-    for p in r.porModelo { print(linea("  \(p.nombre)", p.coste)) }
+    let bloques = [("Proyecto", r.porProyecto), ("Modelo", r.porModelo), ("Tipo de token", r.porTipo),
+                   ("Agente", r.porAgente), ("Skill", r.porSkill), ("Sesión", r.porSesion)]
+    for (titulo, partidas) in bloques {
+        print("\(titulo):")
+        for p in partidas.prefix(12) { print(linea("  \(Formato.recortar(p.nombre))", p.coste)) }
+    }
 }
 
 if CommandLine.arguments.contains("--resumen") {

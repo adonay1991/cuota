@@ -16,8 +16,10 @@ El menú muestra:
   el reinicio. Debajo, los créditos extra. Claude ya no tiene ventana de 5 h: si la API
   manda un límite `session`, se descarta.
 - **Coste a precio de API** de hoy, de la semana del plan y de 30 días, con un gráfico
-  diario, desglosado **por proyecto** y **por modelo** en submenús. Es una estimación
-  hecha con los logs locales de Claude Code; el plan no se cobra así.
+  diario, desglosado en submenús **por proyecto**, **por modelo**, **por tipo de token**
+  (entrada, salida, escritura y lectura de caché), **por agente** (principal y cada tipo de
+  subagente), **por skill** y **por sesión**. Es una estimación hecha con los logs locales
+  de Claude Code; el plan no se cobra así.
 - **Estado de Claude** (status.claude.com) con sus incidencias abiertas.
 - **Avisos** al cruzar el 80 % y el 95 % de la semana y de la semana de cada modelo (Fable),
   una vez por ventana (se desactivan desde el menú).
@@ -51,15 +53,20 @@ más de un minuto.
 **Coste.** Cada mensaje del asistente se cuenta una vez (Claude Code escribe una línea
 por bloque, todas con el mismo uso; se deduplica por `message.id` + `requestId`) con la
 tarifa de su modelo: entrada, salida, escritura en caché a ×1,25 (5 min) o ×2 (1 h) y
-lectura de caché según el modelo; el modo rápido cuesta el doble. Las tarifas están en
+lectura de caché según el modelo; el modo rápido cuesta el doble y Haiku 5.5, cinco veces
+más si el prompt pasa de 100 000 tokens. Las tarifas están en
 `Sources/CuotaCore/Tarifas.swift`; un modelo sin tarifa cuenta en tokens, no en coste, y
 el menú lo indica. Cada sesión cuenta para el proyecto donde arrancó, y los worktrees
-(`orvian-wt/…`) para su repo.
+(`orvian-wt/…`) para su repo. El agente, la skill y la sesión salen de los campos
+`attributionAgent`, `attributionSkill` y `sessionId` de cada línea; lo que no lleva skill
+va a «Sin skill». Los desgloses por tipo de token, agente y skill, y el tramo de Haiku,
+vienen de mirar [session-lens](https://github.com/neokn/session-lens) (MIT), sin copiar
+código.
 
 **Estado en disco** (`~/Library/Caches/cuota/`): `ultimo.json` es la última respuesta de
 la API (sirve para pintar nada más arrancar, y la puede leer un statusline);
-`registro-v2.plist` guarda hasta dónde se leyó cada log y los mensajes de los últimos
-35 días.
+`registro-v3.plist` guarda hasta dónde se leyó cada log, los mensajes de los últimos
+35 días y los títulos de las sesiones.
 
 ## Uso
 
